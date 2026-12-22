@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cutin Shortlink</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f4f6fb;
+      color: #1e293b;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 400px;
+      background: #fff;
+      border-radius: 20px;
+      padding: 28px 24px;
+      box-shadow: 0 12px 32px rgba(79, 70, 229, 0.10);
+      text-align: center;
+    }
+    .spinner {
+      width: 34px;
+      height: 34px;
+      margin: 0 auto 14px;
+      border: 3px solid #e2e8f0;
+      border-top-color: #4f46e5;
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    h2 { margin: 0 0 8px; font-size: 20px; }
+    p { margin: 0 0 16px; font-size: 14px; color: #64748b; word-break: break-all; }
+    input {
+      width: 100%;
+      height: 46px;
+      padding: 0 16px;
+      border: 1px solid #cbd5e1;
+      border-radius: 999px;
+      font-size: 15px;
+      margin-bottom: 12px;
+      outline: none;
+    }
+    input:focus { border-color: #4f46e5; }
+    button {
+      width: 100%;
+      height: 44px;
+      border: none;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #3b82f6, #6366f1);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .err { color: #dc2626; font-size: 13px; margin-top: 10px; }
+    a { color: #4f46e5; text-decoration: none; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="card" id="app">
+    <div class="spinner"></div>
+    <p style="margin:0;">Mengalihkan...</p>
+  </div>
+  <script>
+    (async function () {
+      const API_BASE = "https://cutin.web.id";
+      const path = location.pathname.replace(/^\/+/, "");
+      if (!path) {
+        location.replace(API_BASE);
+        return;
+      }
+      const app = document.getElementById("app");
+      function esc(s) {
+        const d = document.createElement("div");
+        d.textContent = s;
+        return d.innerHTML;
+      }
+      try {
+        const res = await fetch(
+          API_BASE + "/api/links/resolve?host=" + encodeURIComponent(location.hostname) + "&address=" + encodeURIComponent(path),
+          { headers: { Accept: "application/json" } }
+        );
+        const data = await res.json();
+        if (data.action === "redirect" && data.url) {
+          location.replace(data.url);
+          return;
+        }
+        if (data.action === "info") {
+          app.innerHTML = '<h2>Info Shortlink</h2><p>' + esc(data.link) + '</p><p><a href="' + esc(data.target) + '">' + esc(data.target) + '</a></p>';
+          return;
+        }
+        if (data.action === "protected" && data.id) {
+          app.innerHTML =
+            '<h2>Link Terproteksi</h2>' +
+            '<p>Masukkan password untuk membuka link tujuan.</p>' +
+            '<form id="pf">' +
+              '<input type="password" id="pw" placeholder="Masukkan password..." required autofocus />' +
+              '<button type="submit">Buka Link</button>' +
+              '<div class="err" id="err"></div>' +
+            '</form>';
+          document.getElementById("pf").addEventListener("submit", async function (e) {
+            e.preventDefault();
+            const errEl = document.getElementById("err");
+            errEl.textContent = "";
+            const r = await fetch(API_BASE + "/api/links/" + encodeURIComponent(data.id) + "/protected", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Accept: "application/json" },
+              body: JSON.stringify({ password: document.getElementById("pw").value })
+            });
+            const j = await r.json().catch(() => ({}));
+            if (r.ok && j.target) {
+              location.replace(j.target);
+            } else {
+              errEl.textContent = j.error || "Password salah.";
+            }
+          });
+          return;
+        }
+        location.replace(API_BASE + "/404");
+      } catch (_err) {
+        location.replace(API_BASE);
+      }
+    })();
+  </script>
+</body>
+</html>
